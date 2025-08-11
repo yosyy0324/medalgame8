@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>メダルスロットゲーム</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    background-color: #222;
+    color: white;
+    margin: 0;
+    padding: 0;
+  }
+  #top-bar {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px;
+  }
+  #medal-count {
+    font-size: 20px;
+  }
+  button {
+    font-size: 16px;
+    margin: 3px;
+    padding: 5px 10px;
+  }
+  #reels {
+    font-size: 40px;
+    margin: 20px;
+  }
+  #result {
+    margin: 10px;
+    font-size: 20px;
+  }
+  #bet-buttons {
+    margin: 10px;
+  }
+  #shop {
+    display: none;
+    margin-top: 20px;
+  }
+  .item {
+    border: 1px solid #fff;
+    padding: 10px;
+    margin: 5px;
+  }
+  .hidden {
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="top-bar">
+  <div>
+    <button onclick="addMedal()">メダル +1</button>
+    <span id="medal-count">メダル: 50</span>
+  </div>
+  <div>
+    <button onclick="toggleShop()">ショップ</button>
+  </div>
+</div>
+
+<div id="slot-section">
+  <div id="reels">- | - | -</div>
+  <div id="result"></div>
+  <div id="bet-buttons"></div>
+</div>
+
+<div id="shop">
+  <h2>ショップ</h2>
+  <div class="item">
+    城 (1000万メダル) - 当たったメダル +10%
+    <button onclick="buyItem('castle')">購入</button>
+  </div>
+  <div class="item">
+    鳥取県 (1億メダル) - 背景が砂漠に
+    <button onclick="buyItem('tottori')">購入</button>
+  </div>
+  <div class="item">
+    東京都 (100億メダル) - 小池百合子から感謝される
+    <button onclick="buyItem('tokyo')">購入</button>
+  </div>
+  <div class="item">
+    日本 (1兆メダル) - スロット数が4になる
+    <button onclick="buyItem('japan')">購入</button>
+  </div>
+  <button onclick="toggleShop()">スロットに戻る</button>
+</div>
+
+<script>
+let medals = 50;
+let currentBet = 0;
+let isPlaying = false;
+let slotsCount = 3;
+let playsCount = 0;
+let ownedItems = { castle: false, tottori: false, tokyo: false, japan: false };
+
+const bets = [1,5,10,25,50,100,500,1000,5000,10000,100000,"ALL"];
+
+const slotNumbers = [
+  {num: 0.1, weight: 20},
+  {num: 0.2, weight: 20},
+  {num: 0.5, weight: 15},
+  {num: 1,   weight: 15},
+  {num: 2,   weight: 10},
+  {num: 5,   weight: 7},
+  {num: 10,  weight: 2},
+  {num: 50,  weight: 1},
+  {num: 500, weight: 0.05} // 超低確率
+];
+
+function addMedal() {
+  medals += 1;
+  updateMedalCount();
+}
+
+function updateMedalCount() {
+  document.getElementById("medal-count").textContent = "メダル: " + medals.toLocaleString();
+}
+
+function updateBetButtons() {
+  const betDiv = document.getElementById("bet-buttons");
+  betDiv.innerHTML = "";
+  bets.forEach((bet, index) => {
+    const btn = document.createElement("button");
+    btn.textContent = bet === "ALL" ? "全額" : bet;
+    btn.disabled = isPlaying;
+    btn.onclick = () => {
+      currentBet = bet === "ALL" ? medals : bet;
+      playSlot();
+    };
+    betDiv.appendChild(btn);
+    if ((index+1) % 4 === 0) betDiv.appendChild(document.createElement("br"));
+  });
+}
+
+function getRandomNumber() {
+  const totalWeight = slotNumbers.reduce((acc, cur) => acc + cur.weight, 0);
+  let rnd = Math.random() * totalWeight;
+  for (let sn of slotNumbers) {
+    if (rnd < sn.weight) return sn.num;
+    rnd -= sn.weight;
+  }
+}
+
+function playSlot() {
+  if (isPlaying) return;
+  if (!currentBet) {
+    document.getElementById("result").textContent = "掛け金を選んでください。";
+    return;
+  }
+  if (medals < currentBet) {
+    document.getElementById("result").textContent = "メダルが足りません。";
+    return;
+  }
+
+  isPlaying = true;
+  medals -= currentBet;
+  updateMedalCount();
+  updateBetButtons();
+
+  playsCount++;
+  const isBonus = playsCount % 20 === 0;
+  let reelsNumbers = [];
+
+  if (isBonus) {
+    reelsNumbers = Array(slotsCount).fill(10);
+  } else {
+    for (let i = 0; i < slotsCount; i++) {
+      reelsNumbers.push(getRandomNumber());
+    }
+  }
+
+  let animationCount = 0;
+  const animationLimit = 15;
+  const animIntervalId = setInterval(() => {
+    const animNums = [];
+    for (let i = 0; i < slotsCount; i++) {
+      animNums.push(slotNumbers[Math.floor(Math.random() * slotNumbers.length)].num);
+    }
+    document.getElementById("reels").textContent = animNums.map(n => n.toFixed(1)).join(" | ");
+    animationCount++;
+    if (animationCount >= animationLimit) {
+      clearInterval(animIntervalId);
+      showResult(reelsNumbers, isBonus);
+      isPlaying = false;
+      updateBetButtons();
+    }
+  }, 40);
+}
+
+function showResult(numbers, isBonus) {
+  document.getElementById("reels").textContent = numbers.map(n => n.toFixed(1)).join(" | ");
+  let mult = numbers.reduce((acc, n) => acc * n, 1);
+  let winnings = Math.floor(currentBet * mult);
+
+  if (ownedItems.castle) winnings = Math.floor(winnings * 1.1);
+  medals += winnings;
+  updateMedalCount();
+
+  let resultText = `倍率: ${mult.toFixed(2)} 倍  獲得: ${winnings.toLocaleString()} メダル`;
+  if (isBonus) resultText += " 🎁ボーナス！";
+  if (mult >= 100) resultText += " 🌟超大当たり!!🌟";
+  else if (mult >= 10) resultText += " 🎉大当たり!!";
+  else if (mult >= 5) resultText += " 😃おめでとう！";
+  else if (mult >= 2) resultText += " 👍ナイス！";
+
+  document.getElementById("result").textContent = resultText;
+
+  if (ownedItems.tokyo) {
+    document.getElementById("result").textContent += "\n東京都から感謝されました。";
+    const thx = document.createElement("div");
+    thx.textContent = "ありがとうございます";
+    thx.style.fontSize = "40px";
+    thx.style.color = "yellow";
+    document.body.appendChild(thx);
+    setTimeout(() => document.body.removeChild(thx), 10000);
+  }
+}
+
+function toggleShop() {
+  const shop = document.getElementById("shop");
+  const slotSection = document.getElementById("slot-section");
+  if (shop.style.display === "none") {
+    shop.style.display = "block";
+    slotSection.style.display = "none";
+  } else {
+    shop.style.display = "none";
+    slotSection.style.display = "block";
+  }
+}
+
+function buyItem(item) {
+  const prices = {
+    castle: 10000000,
+    tottori: 100000000,
+    tokyo: 10000000000,
+    japan: 1000000000000
+  };
+  if (medals >= prices[item]) {
+    medals -= prices[item];
+    ownedItems[item] = true;
+    if (item === "tottori") document.body.style.backgroundImage = "url('https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/Tottori_Sand_Dunes_2019.jpg/640px-Tottori_Sand_Dunes_2019.jpg')";
+    if (item === "japan") slotsCount = 4;
+    updateMedalCount();
+    alert(item + " を購入しました！");
+  } else {
+    alert("メダルが足りません。");
+  }
+}
+
+updateBetButtons();
+updateMedalCount();
+</script>
+
+</body>
+</html>
